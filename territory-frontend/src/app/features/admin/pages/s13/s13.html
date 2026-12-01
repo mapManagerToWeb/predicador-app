@@ -25,9 +25,9 @@
         <div>
           <h2>Registro de asignación de territorio (S-13)</h2>
           <p class="adm-sub">
-            Se arma solo con los reportes: una asignación empieza con el primer reporte de un encargado en el territorio;
-            si otro lo continúa empieza otra (la anterior queda sin fecha de completado, como en el papel), y termina con el
-            reporte que lo completa.
+            Se arma solo con los reportes: cada columna es una vuelta del territorio, desde el primer reporte hasta el que
+            lo completa. Si lo empieza un hermano y lo sigue otro, van los dos en la misma columna («Juan Pérez / Pedro Díaz»):
+            la fecha en que se asignó es la del primero y la de completado, la de quien lo terminó.
           </p>
         </div>
       </div>
@@ -66,7 +66,7 @@
                 @for (a of f.asignaciones; track $index) {
                   <td class="asig" [class.vacia]="!a">
                     @if (a) {
-                      <span class="nombre">{{ a.encargado }}</span>
+                      <span class="nombre">{{ a.encargados.join(' / ') }}</span>
                       <span class="fechas">{{ fechaDm(a.asignado) }} → @if (a.completado) { <strong>{{ fechaDm(a.completado) }}</strong> } @else { <span class="adm-muted">—</span> }</span>
                     }
                   </td>

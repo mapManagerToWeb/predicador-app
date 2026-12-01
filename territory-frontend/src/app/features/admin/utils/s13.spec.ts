@@ -1,6 +1,6 @@
 import { unzipSync, strFromU8 } from 'fflate';
 import type { ReporteAdmin } from '../admin.models';
-import { anioDeServicio, asignaciones, paginasS13, rangoAnioDeServicio, tiemposPorTerritorio } from './s13';
+import { anioDeServicio, asignaciones, lineasDeNombres, paginasS13, rangoAnioDeServicio, tiemposPorTerritorio } from './s13';
 import { documentoS13 } from './s13-docx';
 
 let id = 1;
@@ -37,13 +37,38 @@ describe('S-13', () => {
     expect(dm(a[0].completado)).toBe('19-09');
   });
 
-  it('arma las asignaciones como en el papel: cambia de encargado sin completar, completa y vuelve a empezar', () => {
+  it('una vuelta por columna: si otro hermano la sigue, va en la misma asignación', () => {
     const a = asignaciones(T64);
-    expect(a.map(x => [x.encargado, dm(x.asignado), dm(x.completado)])).toEqual([
-      ['Juan Pérez', '10-09', null],
-      ['Pedro Rojas', '16-09', '16-10'],
-      ['Mario Vera', '07-11', '12-11'],
-      ['Juan Pérez', '10-12', null],
+    expect(a.map(x => [x.encargados, dm(x.asignado), dm(x.completado)])).toEqual([
+      [['Juan Pérez', 'Pedro Rojas'], '10-09', '16-10'],
+      [['Mario Vera'], '07-11', '12-11'],
+      [['Juan Pérez'], '10-12', null],
+    ]);
+  });
+
+  it('un hermano que vuelve después de otro se anota otra vez; el mismo seguido, una sola vez', () => {
+    const a = asignaciones([
+      reporte(8, '2026-12-03', 'Luis Rojas'),
+      reporte(8, '2026-12-04', 'Luis Rojas'),
+      reporte(8, '2026-12-05', 'Marcos Fuentes'),
+      reporte(8, '2026-12-08', 'Luis Rojas', 'completed'),
+    ]);
+    expect(a.map(x => [x.encargados, dm(x.asignado), dm(x.completado)])).toEqual([
+      [['Luis Rojas', 'Marcos Fuentes', 'Luis Rojas'], '03-12', '08-12'],
+    ]);
+  });
+
+  it('los nombres de la casilla: completos hasta dos, inicial y apellido de a dos desde tres', () => {
+    expect(lineasDeNombres(['Juan Pérez'])).toEqual(['Juan Pérez']);
+    expect(lineasDeNombres(['Juan Pérez', 'Pedro Díaz'])).toEqual(['Juan Pérez /', 'Pedro Díaz']);
+    expect(lineasDeNombres(['Juan Pérez', 'Luis Rojas', 'Tomás Vergara'])).toEqual(['J. Pérez / L. Rojas /', 'T. Vergara']);
+    expect(lineasDeNombres(['Felipe Contreras', 'Sergio Castillo', 'Juan Pérez', 'Pedro Díaz'])).toEqual([
+      'F. Contreras / S. Castillo /',
+      'J. Pérez / P. Díaz',
+    ]);
+    expect(lineasDeNombres(['Ana Soto', 'Luis Díaz', 'Juan Pérez', 'Pedro Díaz', 'Mario Vera'])).toEqual([
+      'A. Soto / L. Díaz /',
+      'J. Pérez y 2 más',
     ]);
   });
 
@@ -63,7 +88,7 @@ describe('S-13', () => {
       reporte(7, '2025-11-02', 'Administrador', 'reiniciado', { origen: 'reinicio' }),
       reporte(7, '2025-11-03', 'Luis Díaz'),
     ]);
-    expect(a.map(x => [x.encargado, dm(x.completado), !!x.trasReinicio])).toEqual([
+    expect(a.map(x => [x.encargados.join(), dm(x.completado), !!x.trasReinicio])).toEqual([
       ['Ana Soto', '05-10', false],
       ['Luis Díaz', null, false],
       ['Luis Díaz', null, true],
@@ -76,10 +101,7 @@ describe('S-13', () => {
       reporte(20, '2026-11-11', 'Juan Pérez', 'incomplete', { fechaPredicacion: '2026-11-09', turno: 'mañana' }),
       reporte(20, '2026-11-10', 'Pedro Rojas', 'completed', { fechaPredicacion: '2026-11-10', turno: 'mañana' }),
     ]);
-    expect(a.map(x => [x.encargado, dm(x.asignado), dm(x.completado)])).toEqual([
-      ['Juan Pérez', '09-11', null],
-      ['Pedro Rojas', '10-11', '10-11'],
-    ]);
+    expect(a.map(x => [x.encargados, dm(x.asignado), dm(x.completado)])).toEqual([[['Juan Pérez', 'Pedro Rojas'], '09-11', '10-11']]);
   });
 
   it('el mismo día va primero la mañana; sin turno guardado decide la hora', () => {
@@ -89,8 +111,8 @@ describe('S-13', () => {
       { ...reporte(22, '2026-11-10', 'Ana Soto'), fecha: '2026-11-10T17:00:00' },
       { ...reporte(22, '2026-11-10', 'Luis Díaz'), fecha: '2026-11-10T11:00:00' },
     ]);
-    expect(a.filter(x => x.territorio === 21).map(x => x.encargado)).toEqual(['Luis Díaz', 'Ana Soto']);
-    expect(a.filter(x => x.territorio === 22).map(x => x.encargado)).toEqual(['Luis Díaz', 'Ana Soto']);
+    expect(a.filter(x => x.territorio === 21).map(x => x.encargados)).toEqual([['Luis Díaz', 'Ana Soto']]);
+    expect(a.filter(x => x.territorio === 22).map(x => x.encargados)).toEqual([['Luis Díaz', 'Ana Soto']]);
   });
 
   it('un reporte de la misma mañana que llega al día siguiente no repite la «última fecha completada»', () => {
@@ -103,7 +125,7 @@ describe('S-13', () => {
     const { desde, hasta } = rangoAnioDeServicio(2027);
     const [pagina] = paginasS13(asignaciones(reportes), [45], desde, hasta);
     const fila = pagina.filas[0];
-    expect(fila.asignaciones.filter(Boolean).map(x => [x!.encargado, dm(x!.completado)])).toEqual([
+    expect(fila.asignaciones.filter(Boolean).map(x => [x!.encargados.join(), dm(x!.completado)])).toEqual([
       ['Pedro Rojas', '10-11'],
       ['Juan Pérez', '10-11'],
     ]);
@@ -124,7 +146,12 @@ describe('S-13', () => {
   });
 
   it('pagina de a 20 territorios y 4 asignaciones; la página siguiente trae la última fecha completada', () => {
-    const extra = [...T64, reporte(64, '2026-01-05', 'Ana Soto', 'completed')];
+    const extra = [
+      ...T64,
+      reporte(64, '2026-01-05', 'Ana Soto', 'completed'),
+      reporte(64, '2026-02-05', 'Luis Díaz', 'completed'),
+      reporte(64, '2026-03-05', 'Mario Vera', 'completed'),
+    ];
     const territorios = Array.from({ length: 25 }, (_, i) => 50 + i);
     const { desde, hasta } = rangoAnioDeServicio(2026);
     const paginas = paginasS13(asignaciones(extra), territorios, desde, hasta);
@@ -135,8 +162,8 @@ describe('S-13', () => {
     const f64 = paginas[0].filas.find(f => f.territorio === 64)!;
     expect(f64.asignaciones.filter(Boolean)).toHaveLength(4);
     const f64b = paginas[1].filas.find(f => f.territorio === 64)!;
-    expect(f64b.asignaciones[0]?.encargado).toBe('Ana Soto');
-    expect(dm(f64b.ultimaCompletada)).toBe('12-11');
+    expect(f64b.asignaciones[0]?.encargados).toEqual(['Mario Vera']);
+    expect(dm(f64b.ultimaCompletada)).toBe('05-02');
   });
 
   it('tiempo por territorio: días desde la primera asignación de la vuelta hasta completarla', () => {
@@ -155,7 +182,11 @@ describe('S-13', () => {
     );
     const xml = strFromU8(archivos['word/document.xml']);
     expect(xml).toContain('REGISTRO DE ASIGNACIÓN DE TERRITORIO');
-    expect(xml).toContain('Pedro Rojas');
+    // Dos hermanos en la misma vuelta: dos líneas y la fila más alta, sin cambiar el alto del territorio.
+    expect(xml).toContain('Juan Pérez /</w:t>');
+    expect(xml).toContain('<w:br/><w:t xml:space="preserve">Pedro Rojas</w:t>');
+    expect(xml).toContain('<w:trHeight w:val="412" w:hRule="exact"/>');
+    expect(xml).toContain('<w:trHeight w:val="224" w:hRule="exact"/>');
     expect(xml).toContain('16-10');
     expect(new DOMParser().parseFromString(xml, 'application/xml').getElementsByTagName('parsererror')).toHaveLength(0);
   });

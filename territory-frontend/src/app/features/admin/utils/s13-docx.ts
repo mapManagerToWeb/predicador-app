@@ -1,5 +1,5 @@
 import { strToU8, zipSync } from 'fflate';
-import type { AsignacionS13, FilaS13, PaginaS13 } from './s13';
+import { lineasDeNombres, type AsignacionS13, type FilaS13, type PaginaS13 } from './s13';
 
 /**
  * Genera el S-13-S ("Registro de asignación de territorio") como .docx con la
@@ -14,6 +14,14 @@ const ANCHOS = [709, 1276, 1067, 1067, 1067, 1068, 1067, 1067, 1067, 1068];
 const ANCHO_TABLA = ANCHOS.reduce((a, b) => a + b, 0);
 /** Alto fijo de cada fila: 20 territorios (40 filas) entran en una hoja A4. */
 const ALTO_FILA = 318;
+/**
+ * Con dos o más hermanos en una casilla, el nombre va en dos líneas: esa fila
+ * crece y la de las fechas cede lo mismo, para que el territorio siga midiendo
+ * 2 × ALTO_FILA y la hoja siga teniendo 20.
+ */
+const ALTO_NOMBRES_DOBLE = 412;
+/** Interlineado exacto (twips) de los nombres en dos líneas, a 8 pt. */
+const LINEA_NOMBRES = 176;
 const GRIS = 'D9D9D9';
 const TEXTO_GRIS = '404040';
 
@@ -31,6 +39,9 @@ function bordes(b: Borde): string {
 
 interface Celda {
   texto?: string;
+  /** Varias líneas en la casilla (en vez de `texto`), con interlineado exacto `linea`. */
+  lineas?: string[];
+  linea?: number;
   ancho: number;
   span?: number;
   vMerge?: 'restart' | 'continue';
@@ -45,7 +56,9 @@ function celda(c: Celda): string {
   const tam = c.tam ?? 20;
   const color = c.gris ? `<w:color w:val="${TEXTO_GRIS}"/>` : '';
   const rPr = `<w:rPr>${c.negrita ? '<w:b/>' : ''}${color}<w:sz w:val="${tam}"/><w:szCs w:val="${tam}"/></w:rPr>`;
-  const run = c.texto ? `<w:r>${rPr}<w:t xml:space="preserve">${esc(c.texto)}</w:t></w:r>` : '';
+  const lineas = c.lineas ?? (c.texto ? [c.texto] : []);
+  const run = lineas.map((l, i) => `<w:r>${rPr}${i ? '<w:br/>' : ''}<w:t xml:space="preserve">${esc(l)}</w:t></w:r>`).join('');
+  const espacio = c.linea ? `<w:spacing w:before="0" w:after="0" w:line="${c.linea}" w:lineRule="exact"/>` : '<w:spacing w:before="0" w:after="0"/>';
   return (
     `<w:tc><w:tcPr><w:tcW w:w="${c.ancho}" w:type="dxa"/>` +
     (c.span ? `<w:gridSpan w:val="${c.span}"/>` : '') +
@@ -54,7 +67,7 @@ function celda(c: Celda): string {
     (c.gris ? `<w:shd w:val="clear" w:color="auto" w:fill="${GRIS}"/>` : '') +
     '<w:tcMar><w:left w:w="45" w:type="dxa"/><w:right w:w="45" w:type="dxa"/></w:tcMar>' +
     '<w:vAlign w:val="center"/></w:tcPr>' +
-    `<w:p><w:pPr><w:spacing w:before="0" w:after="0"/><w:jc w:val="${c.centrado === false ? 'left' : 'center'}"/>${rPr}</w:pPr>${run}</w:p></w:tc>`
+    `<w:p><w:pPr>${espacio}<w:jc w:val="${c.centrado === false ? 'left' : 'center'}"/>${rPr}</w:pPr>${run}</w:p></w:tc>`
   );
 }
 
@@ -94,6 +107,7 @@ function fechaLarga(d: Date): string {
 
 function filasTerritorio(f: FilaS13, ultima: boolean): string {
   const abajo = ultima ? 24 : undefined;
+  const doble = f.asignaciones.some(a => (a?.encargados.length ?? 0) > 1);
   const nombres: Celda[] = [
     { texto: String(f.territorio), ancho: ANCHOS[0], vMerge: 'restart', borde: { top: 12, left: 24, right: 4 }, tam: 22 },
     { texto: f.ultimaCompletada ? fechaLarga(f.ultimaCompletada) : '', ancho: ANCHOS[1], vMerge: 'restart', borde: { top: 12, left: 4, right: 24 }, tam: 20 },
@@ -104,12 +118,14 @@ function filasTerritorio(f: FilaS13, ultima: boolean): string {
   ];
   f.asignaciones.forEach((a: AsignacionS13 | null, i) => {
     const derecha = i === 3 ? 24 : 12;
+    const varios = (a?.encargados.length ?? 0) > 1;
     nombres.push({
-      texto: a?.encargado ?? '',
+      lineas: a ? lineasDeNombres(a.encargados) : [],
+      linea: varios ? LINEA_NOMBRES : undefined,
       ancho: ANCHOS[2 + 2 * i] + ANCHOS[3 + 2 * i],
       span: 2,
       borde: { top: 12, left: izquierdaBloque(i), bottom: 4, right: derecha },
-      tam: 18,
+      tam: varios ? 16 : 18,
     });
     fechas.push({ texto: a ? fechaCorta(a.asignado) : '', ancho: ANCHOS[2 + 2 * i], borde: { top: 4, left: izquierdaBloque(i), right: 4, bottom: abajo }, tam: 18 });
     fechas.push({
@@ -119,7 +135,8 @@ function filasTerritorio(f: FilaS13, ultima: boolean): string {
       tam: 18,
     });
   });
-  return fila(nombres, ALTO_FILA) + fila(fechas, ALTO_FILA);
+  const altoNombres = doble ? ALTO_NOMBRES_DOBLE : ALTO_FILA;
+  return fila(nombres, altoNombres) + fila(fechas, 2 * ALTO_FILA - altoNombres);
 }
 
 function pagina(p: PaginaS13, anio: string, saltoAntes: boolean): string {
