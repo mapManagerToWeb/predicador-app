@@ -5,17 +5,20 @@ import { completado, deduplicar, diaLocal, esSalida, fechaDeTrabajo } from './an
  * S-13 (Registro de asignación de territorio) a partir de los reportes.
  *
  * En la app no se "asigna" un territorio: los encargados reportan salidas.
- * Una asignación empieza con el primer reporte de un encargado en la vuelta
- * del territorio y dura mientras siga reportando él; si otro continúa, empieza
- * otra asignación (la anterior queda sin fecha de completado, igual que en el
- * papel). Termina cuando un reporte completa el territorio. Una corrección del
- * administrador que lo deja completo también lo cierra; un reinicio de ciclo
- * cierra la asignación abierta sin completarla.
+ * Una asignación es una vuelta del territorio (una columna del papel): empieza
+ * con el primer reporte después de que se completó (o de un reinicio) y termina
+ * con el reporte que lo completa. Si otro hermano lo continúa, se suma a la
+ * misma asignación («Juan Pérez / Pedro Díaz»): así lo pidió el encargado de
+ * territorios, para no gastar una columna por cada hermano. Una corrección del
+ * administrador que lo deja completo también la cierra; un reinicio de ciclo
+ * la cierra sin completarla.
  */
 
 export interface AsignacionS13 {
   territorio: number;
-  encargado: string;
+  /** Quienes trabajaron la vuelta, en orden (un nombre se repite solo si vuelve después de otro). */
+  encargados: string[];
+  /** Cuándo la tomó el primero. */
   asignado: Date;
   completado: Date | null;
   /** Primera asignación después de un reinicio de ciclo: ahí empieza una vuelta nueva. */
@@ -42,6 +45,31 @@ export function nombreS13(r: Pick<ReporteAdmin, 'encargadoNombre' | 'encargadoAp
   const nombre = (r.encargadoNombre ?? '').trim().split(/\s+/)[0] ?? '';
   const apellido = (r.encargadoApellido ?? '').trim().split(/\s+/)[0] ?? '';
   return `${nombre} ${apellido}`.trim() || 'Sin nombre';
+}
+
+/** «Juan Pérez» → «J. Pérez». */
+function corto(nombre: string): string {
+  const [primero, ...resto] = nombre.split(' ');
+  return resto.length ? `${primero[0]}. ${resto.join(' ')}` : nombre;
+}
+
+/** Más hermanos que esto en una vuelta no caben en la casilla: los demás van como «y N más». */
+const NOMBRES_EN_CASILLA = 4;
+
+/**
+ * Cómo va la casilla «Asignado a» del papel, línea por línea: un hermano con su
+ * nombre; dos, uno por línea («Juan Pérez /», «Pedro Díaz»); tres o más, inicial
+ * y apellido de a dos por línea. Es el formato que aprobó el encargado.
+ */
+export function lineasDeNombres(encargados: readonly string[]): string[] {
+  if (encargados.length <= 1) return [...encargados];
+  if (encargados.length === 2) return [`${encargados[0]} /`, encargados[1]];
+  const sobran = encargados.length - NOMBRES_EN_CASILLA;
+  const cortos = encargados.slice(0, sobran > 0 ? NOMBRES_EN_CASILLA - 1 : NOMBRES_EN_CASILLA).map(corto);
+  const lineas: string[] = [];
+  for (let i = 0; i < cortos.length; i += 2) lineas.push(cortos.slice(i, i + 2).join(' / ') + (i + 2 < cortos.length ? ' /' : ''));
+  if (sobran > 0) lineas[lineas.length - 1] += ` y ${sobran + 1} más`;
+  return lineas;
 }
 
 function ms(fecha: string): number {
@@ -92,11 +120,14 @@ export function asignaciones(reportes: ReporteAdmin[]): AsignacionS13[] {
       continue;
     }
     const encargado = nombreS13(r);
-    if (!abierta || abierta.encargado !== encargado) {
+    if (abierta) {
+      // Otro hermano sigue la misma vuelta: va en la misma casilla.
+      if (abierta.encargados.at(-1) !== encargado) abierta.encargados.push(encargado);
+    } else {
       // El día de la predicación manda (ADR 0018); si es el mismo día del envío, la hora de inicio.
       const trabajo = fechaDeTrabajo(r);
       const inicio = r.inicioSesion && ms(r.inicioSesion) <= ms(r.fecha) ? new Date(r.inicioSesion) : new Date(r.fecha);
-      abierta = { territorio: r.territorio, encargado, asignado: diaLocal(inicio) === diaLocal(trabajo) ? inicio : trabajo, completado: null };
+      abierta = { territorio: r.territorio, encargados: [encargado], asignado: diaLocal(inicio) === diaLocal(trabajo) ? inicio : trabajo, completado: null };
       if (reiniciado) abierta.trasReinicio = true;
       reiniciado = false;
       resultado.push(abierta);
