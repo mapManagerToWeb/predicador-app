@@ -249,6 +249,39 @@ class ReportSendServiceTest {
         assertNotNull(saved.getError());
     }
 
+    @Test
+    void sendReport_anotaDeQuienEsQueLlevaYAQueNumeroVa() {
+        var request = new WhatsAppSendRequest(
+            "Juan", "Pérez", "martes 2 de diciembre", "mañana",
+            List.of(new WhatsAppSendRequest.TerritorioReporte(12L, true, 8, 8),
+                    new WhatsAppSendRequest.TerritorioReporte(14L, false, 8, 3)),
+            null, "56900000000", List.of(700L, 701L));
+        when(messageService.generarParametrosTemplate(request)).thenReturn(Map.of(
+            "fecha", "x", "encargado", "Juan Pérez", "territorio", "12, 14", "estado", "x"));
+        when(props.templateName()).thenReturn("asignacion_territorio");
+        when(props.languageCode()).thenReturn("es_CL");
+        when(props.defaultImageUrl()).thenReturn("https://example.com/image.png");
+        WhatsAppDelivery delivery = new WhatsAppDelivery("k-detalle");
+        when(deliveryRepository.saveAndFlush(any(WhatsAppDelivery.class))).thenReturn(delivery);
+        when(messageClient.sendTemplateMessage(anyString(), anyString(), anyString(), anyList()))
+            .thenThrow(new org.springframework.web.client.HttpClientErrorException(
+                org.springframework.http.HttpStatus.BAD_REQUEST, "bad template"));
+
+        assertThrows(com.predicador.reporting.client.WhatsAppIntegrationException.class,
+            () -> sendService.sendReport(request, "k-detalle", "+56 9 1234 5678", "hermano"));
+
+        ArgumentCaptor<WhatsAppDelivery> captor = ArgumentCaptor.forClass(WhatsAppDelivery.class);
+        verify(deliveryRepository).save(captor.capture());
+        WhatsAppDelivery saved = captor.getValue();
+        assertEquals("hermano", saved.getTipo());
+        assertEquals("Juan Pérez", saved.getEncargado());
+        assertEquals("12 (completo), 14 (3 de 8)", saved.getTerritorios());
+        assertEquals("martes 2 de diciembre · mañana", saved.getDia());
+        // Solo los últimos 4 dígitos: el número entero no queda guardado.
+        assertEquals("5678", saved.getDestino());
+        assertEquals("700,701", saved.getReportes());
+    }
+
     @SuppressWarnings("unchecked")
     @Test
     void reserve_raceCondition_usesSeparateTransactionForRecovery() {

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { Toast } from '../../../../core/services/toast';
 import type { EnvioWhatsApp, ReporteAdmin } from '../../admin.models';
 import { AdminApi, mensajeDeError } from '../../services/admin-api';
@@ -18,6 +19,7 @@ import { aCsv, descargar } from '../../utils/csv';
 import { fmtFecha, fmtFechaHora, fmtNumero } from '../../utils/formato';
 import { CorregirSalida } from './corregir-salida';
 import { ReenviarSalida } from './reenviar-salida';
+import { fallo, nombreTipo } from '../../utils/whatsapp-pendientes';
 
 type Vista = 'reportes' | 'registro' | 'whatsapp';
 type FiltroEstado = 'todos' | 'completos' | 'parciales';
@@ -111,10 +113,16 @@ export class ReportesPage {
       .sort((a, b) => a.territorio - b.territorio || b.inicio.getTime() - a.inicio.getTime());
   });
 
-  protected readonly fallidos = computed(() => (this.envios() ?? []).filter(e => e.estado === 'FAILED' || (!e.exito && e.estado !== 'IN_PROGRESS')).length);
+  protected readonly fallidos = computed(() => (this.envios() ?? []).filter(fallo).length);
+  protected readonly nombreTipo = nombreTipo;
+  protected readonly fallo = fallo;
+  private readonly route = inject(ActivatedRoute);
 
   constructor() {
     void this.cargar();
+    // Desde el aviso «WhatsApp sin salir» del Resumen: abre «Reenviar» de ese reporte.
+    const pedido = Number(this.route.snapshot.queryParamMap.get('reenviar'));
+    if (Number.isInteger(pedido) && pedido > 0) this.reenviando.set(pedido);
   }
 
   async cargar(forzar = false): Promise<void> {
@@ -249,6 +257,14 @@ export class ReportesPage {
   protected reenviar(id: number): void {
     this.corrigiendo.set(null);
     this.reenviando.set(id);
+  }
+
+  /** «Reenviar» desde el registro de envíos: vuelve a la lista con ese reporte abierto. */
+  protected reenviarEnvio(e: EnvioWhatsApp): void {
+    const id = e.reportes?.[0];
+    if (!id) return;
+    this.vista.set('reportes');
+    this.reenviar(id);
   }
 
   /** Solo las salidas vigentes se corrigen así; el estado actual se corrige en «S-13 y ciclos». */

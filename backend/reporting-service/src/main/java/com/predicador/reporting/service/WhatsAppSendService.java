@@ -64,6 +64,11 @@ public class WhatsAppSendService {
 
     /** @param destination a quién va (lo resuelve el servidor); null = el número configurado. */
     public WhatsAppDeliveryDto submit(WhatsAppSendRequest request, String idempotencyKey, String destination) {
+        return submit(request, idempotencyKey, destination, null);
+    }
+
+    /** @param tipo hermano / panel / copia / reenvio: se anota en el registro de envíos del panel. */
+    public WhatsAppDeliveryDto submit(WhatsAppSendRequest request, String idempotencyKey, String destination, String tipo) {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
             throw new WhatsAppIntegrationException(
                     "Se requiere Idempotency-Key para el envío asíncrono", 400, null);
@@ -72,7 +77,7 @@ public class WhatsAppSendService {
         if (existing.isPresent()) {
             return toDto(existing.get());
         }
-        executor.execute(() -> process(request, idempotencyKey, destination));
+        executor.execute(() -> process(request, idempotencyKey, destination, tipo));
         return new WhatsAppDeliveryDto(idempotencyKey, WhatsAppDeliveryStatus.IN_PROGRESS.name(), null, null);
     }
 
@@ -91,8 +96,13 @@ public class WhatsAppSendService {
     }
 
     void process(WhatsAppSendRequest request, String idempotencyKey, String destination) {
+        process(request, idempotencyKey, destination, null);
+    }
+
+    void process(WhatsAppSendRequest request, String idempotencyKey, String destination, String tipo) {
         try {
-            if (destination == null || destination.isBlank()) sendService.sendReport(request, idempotencyKey);
+            if (tipo != null) sendService.sendReport(request, idempotencyKey, destination, tipo);
+            else if (destination == null || destination.isBlank()) sendService.sendReport(request, idempotencyKey);
             else sendService.sendReport(request, idempotencyKey, destination);
         } catch (WhatsAppIntegrationException exception) {
             log.debug("Envío WhatsApp finalizado con error key={} status={} cause={}",

@@ -814,6 +814,7 @@ export class MapaStore {
         territorios: envio.territorios,
         screenshotBase64: captura,
         destinationNumber: perfil.telefono || null,
+        reporteIds: guardados.map(r => r.id).filter(id => id > 0),
       });
       // Lo guardado nunca se borra por el WhatsApp, ni cuando Meta dice que
       // falló: el reporte es el registro oficial y el encargado puede

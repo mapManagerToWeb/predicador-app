@@ -412,6 +412,7 @@ export class RegistrarPage {
         territorios,
         screenshotBase64: captura,
         destinationNumber: null,
+        reporteIds: salidas.map(x => x.id),
       });
       return r.success;
     } catch {

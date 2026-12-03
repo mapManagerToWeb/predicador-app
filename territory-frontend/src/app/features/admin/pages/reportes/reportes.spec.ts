@@ -1,5 +1,6 @@
 import { ElementRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { Toast } from '../../../../core/services/toast';
 import type { EnvioWhatsApp, ReporteAdmin } from '../../admin.models';
 import { AdminApi } from '../../services/admin-api';
@@ -22,6 +23,8 @@ interface VistaReportes {
   pagina: Senal<number>;
   marcados: Senal<Set<number>>;
   envios: Senal<EnvioWhatsApp[] | null>;
+  reenviando: Senal<number | null>;
+  reenviarEnvio(e: EnvioWhatsApp): void;
   encargados(): { clave: string; nombre: string }[];
   filtrados(): ReporteAdmin[];
   paginas(): number;
@@ -83,7 +86,10 @@ describe('ReportesPage', () => {
     return page;
   }
 
+  let ruta: { snapshot: { queryParamMap: ReturnType<typeof convertToParamMap> } };
+
   beforeEach(() => {
+    ruta = { snapshot: { queryParamMap: convertToParamMap({}) } };
     secuencia = 1;
     api = {
       eliminarReportes: vi.fn().mockResolvedValue({ eliminados: 1 }),
@@ -97,11 +103,30 @@ describe('ReportesPage', () => {
         { provide: AdminUi, useValue: ui },
         { provide: Toast, useValue: toast },
         { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
+        { provide: ActivatedRoute, useValue: ruta },
       ],
     });
     store = TestBed.inject(AdminStore);
     vi.spyOn(store, 'cargarReportes').mockResolvedValue();
     vi.spyOn(store, 'cargarManzanas').mockResolvedValue();
+  });
+
+  it('abre «Reenviar» del reporte que pide el aviso del Resumen (?reenviar=ID)', async () => {
+    ruta.snapshot.queryParamMap = convertToParamMap({ reenviar: '42' });
+    const page = await montar();
+    expect(page.reenviando()).toBe(42);
+  });
+
+  it('desde el registro de envíos, «Reenviar» vuelve a la lista con ese reporte abierto', async () => {
+    const page = await montar();
+    page.vista.set('whatsapp');
+    const envio = { id: 'k', fecha: null, estado: 'FAILED', exito: false, messageId: null, error: 'x', statusCode: 400, tipo: 'hermano' as const, reportes: [7, 8] };
+    page.reenviarEnvio(envio);
+    expect(page.vista()).toBe('reportes');
+    expect(page.reenviando()).toBe(7);
+    page.reenviando.set(null);
+    page.reenviarEnvio({ ...envio, reportes: [] });
+    expect(page.reenviando()).toBeNull();
   });
 
   it('carga los reportes y guarda el error si falla', async () => {

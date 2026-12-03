@@ -209,6 +209,7 @@ describe('ReenviarSalida', () => {
       territorios: [{ numero: 72, finalizado: false, totalManzanas: 3, manzanasMarcadas: 2 }],
       screenshotBase64: null,
       destinationNumber: null,
+      reporteIds: [42],
     });
     expect(toast.show).toHaveBeenCalledWith('Reporte reenviado a +56 9 8765 4321', 4000, 'sent');
     expect(cerrado).toHaveBeenCalled();

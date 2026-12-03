@@ -86,9 +86,17 @@ public class ReportSendService {
      *                    ({@link DestinoWhatsApp}); nunca el que manda el cliente.
      */
     public WhatsAppSendResponse sendReport(WhatsAppSendRequest request, String idempotencyKey, String destination) {
+        return sendReport(request, idempotencyKey, destination, null);
+    }
+
+    /** @param tipo hermano / panel / copia / reenvio: solo se anota para el panel. */
+    public WhatsAppSendResponse sendReport(WhatsAppSendRequest request, String idempotencyKey, String destination,
+                                           String tipo) {
+        if (destination == null || destination.isBlank()) destination = props.destinationNumber();
         Reservation reservation = reserve(idempotencyKey);
         if (reservation.replay() != null) return reservation.replay();
         WhatsAppDelivery delivery = reservation.delivery();
+        describir(delivery, request, destination, tipo);
         long start = System.nanoTime();
         try {
             Map<String, String> templateParams = messageService.generarParametrosTemplate(request);
@@ -252,6 +260,31 @@ public class ReportSendService {
     private com.predicador.reporting.client.WhatsAppIntegrationException databaseFailure(Exception exception) {
         return new com.predicador.reporting.client.WhatsAppIntegrationException(
                 "No se pudo reservar el envío por un error de persistencia", 503, exception);
+    }
+
+    /**
+     * Anota en el registro de envíos de quién es, qué lleva y a qué número va
+     * (solo los últimos 4 dígitos), para el panel. Si no se puede, el envío
+     * sigue igual: es solo informativo.
+     */
+    private void describir(WhatsAppDelivery delivery, WhatsAppSendRequest request, String destination, String tipo) {
+        if (delivery == null || request == null) return;
+        try {
+            String encargado = ((request.encargadoNombre() == null ? "" : request.encargadoNombre()) + " "
+                    + (request.encargadoApellido() == null ? "" : request.encargadoApellido())).strip();
+            String territorios = request.territorios() == null ? null : request.territorios().stream()
+                    .map(t -> t.numero() + (t.finalizado() ? " (completo)" : " (" + t.manzanasMarcadas() + " de " + t.totalManzanas() + ")"))
+                    .collect(java.util.stream.Collectors.joining(", "));
+            String dia = request.fechaRegistro() == null ? null
+                    : request.fechaRegistro() + (request.predicacion() == null || request.predicacion().isBlank() ? "" : " · " + request.predicacion());
+            String reportes = request.reporteIds() == null ? null : request.reporteIds().stream()
+                    .filter(java.util.Objects::nonNull).map(String::valueOf)
+                    .collect(java.util.stream.Collectors.joining(","));
+            // Se guarda junto con el resultado (persistSuccess / persistFailure).
+            delivery.describir(tipo, encargado, territorios, dia, destination, reportes);
+        } catch (RuntimeException e) {
+            log.warn("No se pudo anotar el detalle del envío key={} causa={}", delivery.getIdempotencyKey(), e.getClass().getSimpleName());
+        }
     }
 
     private void persistSuccess(WhatsAppDelivery delivery, WhatsAppSendResponse result) {

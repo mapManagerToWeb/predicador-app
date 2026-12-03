@@ -68,6 +68,8 @@ export interface WhatsAppSendRequest {
   territorios: TerritorioReporteEnvio[];
   screenshotBase64: string | null;
   destinationNumber: string | null;
+  /** Ids de los reportes que lleva el mensaje: el panel los usa para reenviarlo si no salió. */
+  reporteIds?: number[];
 }
 
 export interface WhatsAppSendResponse {
