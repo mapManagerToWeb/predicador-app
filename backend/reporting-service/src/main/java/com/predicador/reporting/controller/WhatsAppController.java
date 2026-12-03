@@ -41,7 +41,8 @@ public class WhatsAppController {
         authorization.requireAuthenticated(token);
         // Le llega al encargado que envía (su teléfono registrado), no al que diga la app.
         String principal = destino.para(token);
-        WhatsAppDeliveryDto delivery = whatsAppSendService.submit(request, idempotencyKey, principal);
+        String tipo = token != null && token.hasRole(com.predicador.shared.security.SessionToken.ROLE_ADMIN) ? "panel" : "hermano";
+        WhatsAppDeliveryDto delivery = whatsAppSendService.submit(request, idempotencyKey, principal, tipo);
         enviarCopia(request, idempotencyKey, token, principal);
         if (WhatsAppDeliveryStatus.IN_PROGRESS.name().equals(delivery.status())) {
             return ResponseEntity.accepted().body(delivery);
@@ -60,7 +61,7 @@ public class WhatsAppController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             HttpServletRequest httpRequest) {
         authorization.requireAdmin(RequestTokens.token(httpRequest));
-        WhatsAppDeliveryDto delivery = whatsAppSendService.submit(request, idempotencyKey, destino.reenvio());
+        WhatsAppDeliveryDto delivery = whatsAppSendService.submit(request, idempotencyKey, destino.reenvio(), "reenvio");
         if (WhatsAppDeliveryStatus.IN_PROGRESS.name().equals(delivery.status())) {
             return ResponseEntity.accepted().body(delivery);
         }
@@ -78,7 +79,7 @@ public class WhatsAppController {
         String copia = destino.copiaPara(token, principal);
         if (copia == null) return;
         try {
-            whatsAppSendService.submit(request, idempotencyKey + ":copia", copia);
+            whatsAppSendService.submit(request, idempotencyKey + ":copia", copia, "copia");
         } catch (RuntimeException e) {
             log.warn("No se pudo encolar la copia del reporte key={} causa={}", idempotencyKey, e.getClass().getSimpleName());
         }

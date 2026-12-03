@@ -176,17 +176,27 @@
     <section class="adm-card">
       <h2>Envíos de WhatsApp</h2>
       <p class="adm-sub">
-        Los últimos 200 avisos que la app intentó mandar al enviar un reporte.
+        Los últimos 200 WhatsApp que la app intentó mandar: de quién era, qué llevaba y a qué número fue (solo los últimos
+        4 dígitos). Los envíos anteriores al 03-12-2026 no tienen esos datos.
         @if (fallidos() > 0) { <span class="adm-badge critical">{{ fallidos() }} fallaron</span> }
       </p>
       <div class="barra"><span></span><button class="adm-btn" type="button" (click)="cargarEnvios()">Actualizar</button></div>
       <div class="adm-table-wrap">
         <table class="adm-table apilada">
-          <thead><tr><th>Fecha</th><th>Estado</th><th>Detalle</th></tr></thead>
+          <thead><tr><th>Fecha</th><th>Hermano y territorios</th><th>Tipo</th><th>Para</th><th>Estado</th><th>Detalle</th><th aria-label="Acciones"></th></tr></thead>
           <tbody>
             @for (e of envios() ?? []; track e.id) {
               <tr>
                 <td class="titulo">{{ fmtFechaHora(e.fecha) }}</td>
+                <td data-label="Hermano y territorios">
+                  @if (e.encargado) {
+                    <strong>{{ e.encargado }}</strong>
+                    <small class="envio-linea">Terr. {{ e.territorios || '—' }}</small>
+                    @if (e.dia) { <small class="adm-muted envio-linea">{{ e.dia }}</small> }
+                  } @else { <span class="adm-muted">—</span> }
+                </td>
+                <td data-label="Tipo">{{ nombreTipo(e.tipo) }}</td>
+                <td data-label="Para">{{ e.destino ? '···' + e.destino : '—' }}</td>
                 <td data-label="Estado">
                   @switch (e.estado) {
                     @case ('SUCCEEDED') { <span class="adm-badge good">Enviado</span> }
@@ -197,9 +207,14 @@
                   }
                 </td>
                 <td class="adm-muted detalle" data-label="Detalle">{{ e.error ?? '' }}@if (e.statusCode) { (HTTP {{ e.statusCode }}) }</td>
+                <td class="acciones-fila">
+                  @if (fallo(e) && e.tipo !== 'copia' && e.reportes?.length) {
+                    <button class="adm-btn small ghost" type="button" (click)="reenviarEnvio(e)">Reenviar</button>
+                  }
+                </td>
               </tr>
             } @empty {
-              <tr><td colspan="3" class="adm-empty">{{ envios() === null ? 'Cargando…' : 'No hay envíos registrados.' }}</td></tr>
+              <tr><td colspan="7" class="adm-empty">{{ envios() === null ? 'Cargando…' : 'No hay envíos registrados.' }}</td></tr>
             }
           </tbody>
         </table>

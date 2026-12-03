@@ -62,7 +62,17 @@ public class ReportAdminService {
         return envios.findTop200ByOrderByCreatedAtDesc().stream()
                 .map(d -> new EnvioWhatsAppDto(d.getIdempotencyKey(), d.getCreatedAt(),
                         d.getStatus() != null ? d.getStatus().name() : null, d.isSuccess(), d.getMessageId(),
-                        d.getError(), d.getStatusCode()))
+                        d.getError(), d.getStatusCode(), d.getTipo(), d.getEncargado(), d.getTerritorios(),
+                        d.getDia(), d.getDestino(), ids(d.getReportes())))
+                .toList();
+    }
+
+    private static List<Long> ids(String texto) {
+        if (texto == null || texto.isBlank()) return List.of();
+        return java.util.Arrays.stream(texto.split(","))
+                .map(String::strip)
+                .filter(s -> s.matches("\\d{1,18}"))
+                .map(Long::valueOf)
                 .toList();
     }
 

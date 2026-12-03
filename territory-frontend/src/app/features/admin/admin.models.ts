@@ -141,6 +141,17 @@ export interface EnvioWhatsApp {
   messageId: string | null;
   error: string | null;
   statusCode: number | null;
+  /** hermano (desde la app) / panel («Registrar salida») / copia / reenvio. Vacío en envíos antiguos. */
+  tipo?: 'hermano' | 'panel' | 'copia' | 'reenvio' | null;
+  encargado?: string | null;
+  /** «12 (completo), 14 (3 de 8)». */
+  territorios?: string | null;
+  /** Día y turno de predicación, como van en el mensaje. */
+  dia?: string | null;
+  /** Últimos 4 dígitos del número al que fue. */
+  destino?: string | null;
+  /** Ids de los reportes del envío. */
+  reportes?: number[];
 }
 
 /** El reporte de una salida con lo que había antes en el territorio (GET /reports/admin/{id}/salida). */

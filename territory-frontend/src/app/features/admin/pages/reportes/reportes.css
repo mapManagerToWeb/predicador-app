@@ -63,3 +63,7 @@ tr.editando td { background: var(--surface-2); }
   .c-acciones .adm-btn { border-color: var(--color-border-solid); }
   .paginas .adm-btn { flex: 1; justify-content: center; }
 }
+
+.envio-linea {
+  display: block;
+}

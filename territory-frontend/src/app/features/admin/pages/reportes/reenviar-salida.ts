@@ -233,6 +233,7 @@ export class ReenviarSalida {
         })),
         screenshotBase64: captura,
         destinationNumber: null,
+        reporteIds: elegidos.map(({ reporte }) => reporte.id),
       });
       if (resultado.success) {
         this.toast.show(`Reporte reenviado a ${this.destino()}`, 4000, 'sent');

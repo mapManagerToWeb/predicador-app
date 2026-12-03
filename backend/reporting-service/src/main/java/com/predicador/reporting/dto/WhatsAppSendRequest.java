@@ -24,8 +24,20 @@ public record WhatsAppSendRequest(
      * No re-conectar este campo (residual LOW, seguridad).
      */
     @Deprecated
-    String destinationNumber
+    String destinationNumber,
+    /**
+     * Ids de los reportes que lleva el mensaje (opcional). Solo se anotan en el
+     * registro de envíos, para que el panel pueda reenviarlo; no deciden nada.
+     */
+    List<Long> reporteIds
 ) {
+    /** Sin ids de reportes (clientes y pruebas anteriores). */
+    public WhatsAppSendRequest(String encargadoNombre, String encargadoApellido, String fechaRegistro, String predicacion,
+                               List<TerritorioReporte> territorios, String screenshotBase64, String destinationNumber) {
+        this(encargadoNombre, encargadoApellido, fechaRegistro, predicacion, territorios, screenshotBase64,
+                destinationNumber, null);
+    }
+
     public record TerritorioReporte(
         @NotNull(message = "numero de territorio es obligatorio")
         @PositiveOrZero(message = "numero de territorio debe ser >= 0")

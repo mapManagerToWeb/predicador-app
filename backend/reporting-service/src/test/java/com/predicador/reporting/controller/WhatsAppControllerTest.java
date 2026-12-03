@@ -62,7 +62,7 @@ class WhatsAppControllerTest {
 
     @Test
     void sendWhatsAppReport_returns202AcceptedWhileInProgress() throws Exception {
-        when(whatsAppSendService.submit(any(WhatsAppSendRequest.class), isNull(), any()))
+        when(whatsAppSendService.submit(any(WhatsAppSendRequest.class), isNull(), any(), any()))
                 .thenReturn(new WhatsAppDeliveryDto("key-1", "IN_PROGRESS", null, null));
 
         mockMvc.perform(post("/api/v1/reports/send")
@@ -75,7 +75,7 @@ class WhatsAppControllerTest {
 
     @Test
     void sendWhatsAppReport_completedKey_replays200() throws Exception {
-        when(whatsAppSendService.submit(any(WhatsAppSendRequest.class), isNull(), any()))
+        when(whatsAppSendService.submit(any(WhatsAppSendRequest.class), isNull(), any(), any()))
                 .thenReturn(new WhatsAppDeliveryDto("key-1", "SUCCEEDED", "msg_123", null));
 
         mockMvc.perform(post("/api/v1/reports/send")
@@ -91,7 +91,7 @@ class WhatsAppControllerTest {
     void conCopiaConfigurada_tambienLlegaAlNumeroElegido_conSuPropiaClave() throws Exception {
         when(destino.para(any())).thenReturn("56912345678");
         when(destino.copiaPara(any(), org.mockito.ArgumentMatchers.eq("56912345678"))).thenReturn("56987654321");
-        when(whatsAppSendService.submit(any(WhatsAppSendRequest.class), any(), any()))
+        when(whatsAppSendService.submit(any(WhatsAppSendRequest.class), any(), any(), any()))
                 .thenReturn(new WhatsAppDeliveryDto("k", "IN_PROGRESS", null, null));
 
         mockMvc.perform(post("/api/v1/reports/send")
@@ -101,17 +101,17 @@ class WhatsAppControllerTest {
                 .content(PAYLOAD))
             .andExpect(status().isAccepted());
 
-        org.mockito.Mockito.verify(whatsAppSendService).submit(any(WhatsAppSendRequest.class), org.mockito.ArgumentMatchers.eq("abc-123"), org.mockito.ArgumentMatchers.eq("56912345678"));
-        org.mockito.Mockito.verify(whatsAppSendService).submit(any(WhatsAppSendRequest.class), org.mockito.ArgumentMatchers.eq("abc-123:copia"), org.mockito.ArgumentMatchers.eq("56987654321"));
+        org.mockito.Mockito.verify(whatsAppSendService).submit(any(WhatsAppSendRequest.class), org.mockito.ArgumentMatchers.eq("abc-123"), org.mockito.ArgumentMatchers.eq("56912345678"), org.mockito.ArgumentMatchers.eq("hermano"));
+        org.mockito.Mockito.verify(whatsAppSendService).submit(any(WhatsAppSendRequest.class), org.mockito.ArgumentMatchers.eq("abc-123:copia"), org.mockito.ArgumentMatchers.eq("56987654321"), org.mockito.ArgumentMatchers.eq("copia"));
     }
 
     @Test
     void siLaCopiaFalla_elEnvioPrincipalSigueIgual() throws Exception {
         when(destino.para(any())).thenReturn("56912345678");
         when(destino.copiaPara(any(), any())).thenReturn("56987654321");
-        when(whatsAppSendService.submit(any(WhatsAppSendRequest.class), org.mockito.ArgumentMatchers.eq("abc-123"), any()))
+        when(whatsAppSendService.submit(any(WhatsAppSendRequest.class), org.mockito.ArgumentMatchers.eq("abc-123"), any(), any()))
                 .thenReturn(new WhatsAppDeliveryDto("abc-123", "IN_PROGRESS", null, null));
-        when(whatsAppSendService.submit(any(WhatsAppSendRequest.class), org.mockito.ArgumentMatchers.eq("abc-123:copia"), any()))
+        when(whatsAppSendService.submit(any(WhatsAppSendRequest.class), org.mockito.ArgumentMatchers.eq("abc-123:copia"), any(), any()))
                 .thenThrow(new IllegalStateException("cola llena"));
 
         mockMvc.perform(post("/api/v1/reports/send")
@@ -126,7 +126,7 @@ class WhatsAppControllerTest {
     @Test
     void sinCopiaConfigurada_soloLeLlegaAlHermano() throws Exception {
         when(destino.para(any())).thenReturn("56912345678");
-        when(whatsAppSendService.submit(any(WhatsAppSendRequest.class), any(), any()))
+        when(whatsAppSendService.submit(any(WhatsAppSendRequest.class), any(), any(), any()))
                 .thenReturn(new WhatsAppDeliveryDto("abc-123", "IN_PROGRESS", null, null));
 
         mockMvc.perform(post("/api/v1/reports/send")
@@ -136,13 +136,13 @@ class WhatsAppControllerTest {
                 .content(PAYLOAD))
             .andExpect(status().isAccepted());
 
-        org.mockito.Mockito.verify(whatsAppSendService, org.mockito.Mockito.times(1)).submit(any(WhatsAppSendRequest.class), any(), any());
+        org.mockito.Mockito.verify(whatsAppSendService, org.mockito.Mockito.times(1)).submit(any(WhatsAppSendRequest.class), any(), any(), any());
     }
 
     @Test
     void elAdministradorReenviaUnReporte_alNumeroDeLaCopia() throws Exception {
         when(destino.reenvio()).thenReturn("56987654321");
-        when(whatsAppSendService.submit(any(WhatsAppSendRequest.class), org.mockito.ArgumentMatchers.eq("r-1"), org.mockito.ArgumentMatchers.eq("56987654321")))
+        when(whatsAppSendService.submit(any(WhatsAppSendRequest.class), org.mockito.ArgumentMatchers.eq("r-1"), org.mockito.ArgumentMatchers.eq("56987654321"), org.mockito.ArgumentMatchers.eq("reenvio")))
                 .thenReturn(new WhatsAppDeliveryDto("r-1", "IN_PROGRESS", null, null));
         mockMvc.perform(post("/api/v1/reports/admin/reenviar")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -151,7 +151,7 @@ class WhatsAppControllerTest {
                 .content(PAYLOAD))
             .andExpect(status().isAccepted());
 
-        when(whatsAppSendService.submit(any(WhatsAppSendRequest.class), org.mockito.ArgumentMatchers.eq("r-2"), any()))
+        when(whatsAppSendService.submit(any(WhatsAppSendRequest.class), org.mockito.ArgumentMatchers.eq("r-2"), any(), any()))
                 .thenReturn(new WhatsAppDeliveryDto("r-2", "SUCCEEDED", "m", null));
         mockMvc.perform(post("/api/v1/reports/admin/reenviar")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -231,7 +231,7 @@ class WhatsAppControllerTest {
     /** El camino de envio vivo sigue en pie y sigue aceptando el body real. */
     @Test
     void syncSendEndpointStillWorks() throws Exception {
-        when(whatsAppSendService.submit(any(WhatsAppSendRequest.class), isNull(), any()))
+        when(whatsAppSendService.submit(any(WhatsAppSendRequest.class), isNull(), any(), any()))
                 .thenReturn(new WhatsAppDeliveryDto("key-1", "IN_PROGRESS", null, null));
 
         mockMvc.perform(post("/api/v1/reports/send")
