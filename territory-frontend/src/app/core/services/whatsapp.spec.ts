@@ -27,7 +27,6 @@ describe('WhatsAppService', () => {
       ]
     });
     service = TestBed.inject(WhatsAppService);
-    (service as unknown as { pollIntervalMs: number }).pollIntervalMs = 1000;
     httpMock = TestBed.inject(HttpTestingController);
     vi.useFakeTimers();
   });
@@ -96,7 +95,7 @@ describe('WhatsAppService', () => {
       const primero = httpMock.expectOne(r => r.method === 'POST');
       const clave = primero.request.headers.get('Idempotency-Key');
       primero.error(new ProgressEvent('error'), { status: 0 });
-      await vi.advanceTimersByTimeAsync(1000);
+      await vi.advanceTimersByTimeAsync(2000);
       const segundo = httpMock.expectOne(r => r.method === 'POST');
       expect(segundo.request.headers.get('Idempotency-Key')).toBe(clave);
       segundo.flush({ idempotencyKey: clave, status: 'SUCCEEDED', messageId: 'm2', error: null });
@@ -106,9 +105,9 @@ describe('WhatsAppService', () => {
     it('si nunca se pudo entregar el pedido, queda sin confirmar (no es un fallo)', async () => {
       const promise = service.sendReport(request);
       httpMock.expectOne(r => r.method === 'POST').error(new ProgressEvent('error'), { status: 0 });
-      await vi.advanceTimersByTimeAsync(1000);
-      httpMock.expectOne(r => r.method === 'POST').flush('caído', { status: 503, statusText: 'x' });
       await vi.advanceTimersByTimeAsync(2000);
+      httpMock.expectOne(r => r.method === 'POST').flush('caído', { status: 503, statusText: 'x' });
+      await vi.advanceTimersByTimeAsync(4000);
       httpMock.expectOne(r => r.method === 'POST').error(new ProgressEvent('error'), { status: 0 });
       await expect(promise).resolves.toMatchObject({ success: false, estado: 'sin-confirmar' });
     });
@@ -125,9 +124,42 @@ describe('WhatsAppService', () => {
       httpMock.expectOne(r => r.method === 'POST').flush({ idempotencyKey: 'k', status: 'IN_PROGRESS', messageId: null, error: null });
       await vi.advanceTimersByTimeAsync(1000);
       httpMock.expectOne(r => r.method === 'GET').error(new ProgressEvent('error'), { status: 0 });
-      await vi.advanceTimersByTimeAsync(2000);
+      await vi.advanceTimersByTimeAsync(1000);
       httpMock.expectOne(r => r.method === 'GET').flush({ idempotencyKey: 'k', status: 'SUCCEEDED', messageId: 'm', error: null });
       await expect(promise).resolves.toMatchObject({ success: true, estado: 'enviado' });
+    });
+
+    it('pregunta cada segundo los primeros 20 s: un WhatsApp que sale a los 7 s se confirma a los 7 s', async () => {
+      const promise = service.sendReport(request);
+      httpMock.expectOne(r => r.method === 'POST').flush({ idempotencyKey: 'k', status: 'IN_PROGRESS', messageId: null, error: null });
+      for (let s = 1; s < 7; s++) {
+        await vi.advanceTimersByTimeAsync(1000);
+        httpMock.expectOne(r => r.method === 'GET').flush({ idempotencyKey: 'k', status: 'IN_PROGRESS', messageId: null, error: null });
+      }
+      await vi.advanceTimersByTimeAsync(1000);
+      httpMock.expectOne(r => r.method === 'GET').flush({ idempotencyKey: 'k', status: 'SUCCEEDED', messageId: 'm', error: null });
+      await expect(promise).resolves.toMatchObject({ success: true, estado: 'enviado' });
+    });
+
+    it('pasados los 20 s pregunta más espaciado, hasta cada 5 s', async () => {
+      const promise = service.sendReport(request);
+      httpMock.expectOne(r => r.method === 'POST').flush({ idempotencyKey: 'k', status: 'IN_PROGRESS', messageId: null, error: null });
+      let consultas = 0;
+      for (let s = 0; s < 40; s++) {
+        await vi.advanceTimersByTimeAsync(1000);
+        for (const r of httpMock.match(x => x.method === 'GET')) {
+          consultas++;
+          r.flush({ idempotencyKey: 'k', status: 'IN_PROGRESS', messageId: null, error: null });
+        }
+      }
+      // 20 en los primeros 20 s; después 2 + 4 + 5 + 5 + 5 s → 4 más hasta los 40 s.
+      expect(consultas).toBeGreaterThanOrEqual(22);
+      expect(consultas).toBeLessThanOrEqual(25);
+      for (let s = 0; s < 60; s++) {
+        await vi.advanceTimersByTimeAsync(1000);
+        for (const r of httpMock.match(x => x.method === 'GET')) r.flush({ idempotencyKey: 'k', status: 'IN_PROGRESS', messageId: null, error: null });
+      }
+      await expect(promise).resolves.toMatchObject({ estado: 'sin-confirmar' });
     });
 
     it('si pasa el tiempo sin respuesta, queda sin confirmar', async () => {
