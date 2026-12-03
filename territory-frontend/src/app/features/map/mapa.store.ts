@@ -815,18 +815,15 @@ export class MapaStore {
         screenshotBase64: captura,
         destinationNumber: perfil.telefono || null,
       });
-      // Solo se deshace lo guardado si el servidor dijo claramente que el
-      // WhatsApp falló. Sin confirmación (poca señal) el servidor pudo haberlo
-      // enviado igual: borrar el reporte dejaba un WhatsApp sin reporte, y el
-      // hermano lo volvía a enviar (pasó 4 veces seguidas el 24-11-2026).
-      if (respuesta.estado === 'fallo') {
-        await this.revertir(guardados);
-        this.toast.show('No se pudo enviar el WhatsApp: el reporte no se guardó. Tus marcas siguen acá.', 5000, 'error');
-        return;
-      }
+      // Lo guardado nunca se borra por el WhatsApp, ni cuando Meta dice que
+      // falló: el reporte es el registro oficial y el encargado puede
+      // reenviar el WhatsApp desde el panel. Antes se intentaba borrar, el
+      // servidor lo rechazaba sin que se notara y el hermano, que leía «no se
+      // guardó», lo enviaba otra vez: quedaba duplicado.
       confirmado = true;
       this.despuesDeEnviar(guardados);
       if (respuesta.estado === 'enviado') this.toast.show('Reporte enviado', 4000, 'sent', 'Te lo enviamos por WhatsApp');
+      else if (respuesta.estado === 'fallo') this.avisarGuardadoSinWhatsApp();
       else this.avisarGuardadoSinConfirmar();
     } catch (error) {
       if (guardados.length > 0 && !confirmado) {
@@ -883,6 +880,16 @@ export class MapaStore {
     this.toast.show('Práctica: reporte simulado. No se envió nada.', 4500, 'success', 'Tus marcas viven solo en este teléfono');
   }
 
+  /** Meta dijo que el WhatsApp no salió; el reporte sí quedó guardado. */
+  private avisarGuardadoSinWhatsApp(): void {
+    this.toast.show(
+      'Reporte guardado',
+      8000,
+      'warning',
+      'Pero el WhatsApp no salió. No lo envíes de nuevo: avísale al encargado y él lo reenvía desde el panel.',
+    );
+  }
+
   private avisarGuardadoSinConfirmar(): void {
     this.toast.show(
       'Reporte guardado',
@@ -892,13 +899,6 @@ export class MapaStore {
     );
   }
 
-  private async revertir(guardados: Reporte[]): Promise<void> {
-    try {
-      await this.territorios.eliminarReportes(guardados.map(r => r.id).filter(id => id > 0));
-    } catch {
-      // Si tampoco se puede borrar, queda guardado sin aviso: el panel lo muestra.
-    }
-  }
 
   /**
    * Justo antes de enviar: pide el estado de ahora y pone lo marcado encima

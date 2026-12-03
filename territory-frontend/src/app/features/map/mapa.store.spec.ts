@@ -56,7 +56,6 @@ describe('MapaStore', () => {
     getAllGeoJson: ReturnType<typeof vi.fn>;
     getColores: ReturnType<typeof vi.fn>;
     crearReportes: ReturnType<typeof vi.fn>;
-    eliminarReportes: ReturnType<typeof vi.fn>;
   };
   let whatsapp: { sendReport: ReturnType<typeof vi.fn> };
   let vista: { [K in keyof VistaMapa]: ReturnType<typeof vi.fn> };
@@ -86,7 +85,6 @@ describe('MapaStore', () => {
       getAllGeoJson: vi.fn().mockResolvedValue(GEOJSON),
       getColores: vi.fn().mockResolvedValue({ 5: '#ff0000', 6: '#00ff00' }),
       crearReportes: vi.fn().mockImplementation(async regs => regs.map((r: object, i: number) => ({ ...r, id: 500 + i }))),
-      eliminarReportes: vi.fn().mockResolvedValue(undefined),
     };
     whatsapp = { sendReport: vi.fn().mockResolvedValue({ success: true, messageId: 'm', error: null, estado: 'enviado' }) };
     vista = { mostrar: vi.fn(), encuadrar: vi.fn(), mostrarLados: vi.fn(), capturar: vi.fn().mockResolvedValue('IMG') };
@@ -205,7 +203,8 @@ describe('MapaStore', () => {
     expect(store.estados().get(5)?.manzanasIds).toBe('5-5.a,5-5.b');
   });
 
-  it('si el servidor dice que el WhatsApp falló, borra lo guardado y conserva las marcas', async () => {
+  it('si el servidor dice que el WhatsApp falló, el reporte queda guardado y avisa que no lo envíe de nuevo', async () => {
+    const aviso = vi.spyOn(TestBed.inject(Toast), 'show');
     whatsapp.sendReport.mockResolvedValue({ success: false, messageId: null, error: 'x', estado: 'fallo' });
     await cargar(store);
     await store.abrir(5);
@@ -213,9 +212,9 @@ describe('MapaStore', () => {
     store.pedirEnvio();
     store.responder(true);
     await responderEstado();
-    await vi.waitFor(() => expect(territorios.eliminarReportes).toHaveBeenCalledWith([500]));
-    await vi.waitFor(() => expect(store.enviando()).toBe(false));
-    expect(store.resumenes()[0]).toMatchObject({ enteras: 2, cambios: true });
+    await vi.waitFor(() => expect(store.abiertos()).toEqual([]));
+    expect(store.estados().get(5)?.manzanasIds).toBe('5-5.a,5-5.b');
+    expect(aviso).toHaveBeenCalledWith('Reporte guardado', 8000, 'warning', expect.stringContaining('No lo envíes de nuevo'));
   });
 
   it('si otro hermano reportó el territorio mientras tanto, se envía la suma de los dos', async () => {
@@ -415,7 +414,6 @@ describe('MapaStore', () => {
       whatsapp.sendReport.mockResolvedValue({ success: false, messageId: null, error: 'x', estado: 'sin-confirmar' });
       await enviarMarcandoB();
       await vi.waitFor(() => expect(toast.show).toHaveBeenCalledWith('Reporte guardado', 8000, 'sent', expect.stringContaining('No lo envíes de nuevo')));
-      expect(territorios.eliminarReportes).not.toHaveBeenCalled();
       expect(store.estados().get(5)?.manzanasIds).toBe('5-5.a,5-5.b');
       expect(store.enviando()).toBe(false);
     });
@@ -424,7 +422,6 @@ describe('MapaStore', () => {
       whatsapp.sendReport.mockRejectedValue(new Error('sin red'));
       await enviarMarcandoB();
       await vi.waitFor(() => expect(toast.show).toHaveBeenCalledWith('Reporte guardado', 8000, 'sent', expect.any(String)));
-      expect(territorios.eliminarReportes).not.toHaveBeenCalled();
       expect(store.estados().get(5)?.manzanasIds).toBe('5-5.a,5-5.b');
     });
 
@@ -689,7 +686,6 @@ describe('MapaStore', () => {
       p.responder(true);
       await vi.waitFor(() => expect(p.abiertos()).toEqual([]));
       expect(territorios.crearReportes).not.toHaveBeenCalled();
-      expect(territorios.eliminarReportes).not.toHaveBeenCalled();
       expect(whatsapp.sendReport).not.toHaveBeenCalled();
       expect(p.estados().get(5)?.manzanasIds).toBe('5-5.a,5-5.b');
     });

@@ -69,22 +69,7 @@ describe('TerritorioService', () => {
     expect(saved[0].id).toBe(10);
   });
 
-  it('eliminarReportes deletes the reports by id', async () => {
-    const promise = service.eliminarReportes([10, 11]);
-    const req = httpMock.expectOne(r =>
-      r.method === 'DELETE' && r.url.includes('/reports') && r.params.get('ids') === '10,11'
-    );
-    req.flush(null);
 
-    await expect(promise).resolves.toBeUndefined();
-  });
-
-  it('eliminarReportes does not call the API with empty ids', async () => {
-    await service.eliminarReportes([]);
-
-    const deleteCalls = httpMock.match(r => r.method === 'DELETE' && r.url.includes('/reports'));
-    expect(deleteCalls).toHaveLength(0);
-  });
 
   it('crearReportes retries a transient 503 and succeeds', async () => {
     vi.useFakeTimers();
@@ -124,21 +109,4 @@ describe('TerritorioService', () => {
     }
   });
 
-  it('eliminarReportes retries a transient 503', async () => {
-    vi.useFakeTimers();
-    try {
-      const promise = service.eliminarReportes([10]);
-
-      let req = httpMock.expectOne(r => r.method === 'DELETE' && r.url.includes('/reports'));
-      req.flush('', { status: 503, statusText: 'Service Unavailable' });
-
-      await vi.advanceTimersByTimeAsync(1500);
-      req = httpMock.expectOne(r => r.method === 'DELETE' && r.url.includes('/reports'));
-      req.flush(null);
-
-      await expect(promise).resolves.toBeUndefined();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
 });
