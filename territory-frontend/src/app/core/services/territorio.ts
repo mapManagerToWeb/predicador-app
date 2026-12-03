@@ -55,15 +55,6 @@ export class TerritorioService {
     ) ?? []).map(d => this.toReporte(d, d.territorioNumero ?? 0));
   }
 
-  /** Compensación ACID: borra reportes recién creados si el envío por WhatsApp falla. */
-  async eliminarReportes(ids: number[]): Promise<void> {
-    if (!ids.length) return;
-    await firstValueFrom(
-      this.http.delete<void>(this.reportesUrl, { params: { ids: ids.join(',') } })
-        .pipe(retryTransient(1, MUTATION_RETRY_DELAY_MS))
-    );
-  }
-
   /**
    * Sesión vencida. El mapa ya no guarda reportes en el teléfono (su base es
    * el estado público, ADR 0013); se borra la caché de versiones anteriores,
