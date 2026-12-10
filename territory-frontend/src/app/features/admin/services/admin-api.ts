@@ -27,9 +27,9 @@ import type { FilaLista } from '../utils/lista-hermanos';
 import type { EstadoTerritorioPublico } from '../../../core/map/estado-publico';
 
 /**
- * El service worker cachea /api/v1/territories/** con estrategia
- * "performance" (1 h) para el mapa de los encargados. El panel tiene que ver
- * siempre el dato vivo, así que todas sus peticiones saltan el SW.
+ * El service worker guarda /api/v1/territories/** para usarlo sin señal
+ * (estrategia "freshness": primero pregunta al servidor). El panel tiene que
+ * ver siempre el dato vivo, así que todas sus peticiones saltan el SW.
  */
 const SIN_SW = new HttpHeaders({ 'ngsw-bypass': 'true' });
 

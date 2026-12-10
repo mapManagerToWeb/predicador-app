@@ -38,9 +38,10 @@
       "name": "territory-geo",
       "urls": ["/api/v1/territories/**"],
       "cacheConfig": {
-        "strategy": "performance",
+        "strategy": "freshness",
         "maxSize": 20,
-        "maxAge": "1h"
+        "maxAge": "7d",
+        "timeout": "6s"
       }
     },
     {
