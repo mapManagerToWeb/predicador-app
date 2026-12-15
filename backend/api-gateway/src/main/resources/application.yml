@@ -30,6 +30,11 @@ app:
 
 server:
   port: 8080
+  compression:
+    enabled: true
+    # 1 KB: por debajo no vale la pena (la respuesta de /colors pesa 292 B).
+    min-response-size: 1024
+    mime-types: text/plain,application/json
 
 management:
   server:

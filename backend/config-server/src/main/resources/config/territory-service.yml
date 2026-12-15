@@ -55,6 +55,14 @@ spring:
 
 server:
   port: 8081
+  compression:
+    enabled: true
+    # Mismos valores que los de territory-service/src/main/resources/application.yml:
+    # el config-server tiene precedencia sobre el application.yml del servicio
+    # (documentado en Spring Cloud Config), así que los dos archivos deben
+    # coincidir o el que se sirva desde acá pisa al del servicio.
+    min-response-size: 1024
+    mime-types: text/plain,application/json
 
 eureka:
   client:

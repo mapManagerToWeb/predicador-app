@@ -56,6 +56,11 @@ spring:
 
 server:
   port: 8082
+  compression:
+    enabled: true
+    # 1 KB: por debajo no vale la pena (las respuestas pequeñas no lo necesitan).
+    min-response-size: 1024
+    mime-types: text/plain,application/json
 
 eureka:
   client:
