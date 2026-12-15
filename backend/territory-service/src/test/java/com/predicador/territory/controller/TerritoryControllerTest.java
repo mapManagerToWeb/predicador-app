@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -59,6 +60,31 @@ class TerritoryControllerTest {
         mockMvc.perform(get("/api/v1/territories/all/geojson"))
             .andExpect(status().isOk())
             .andExpect(content().string(geoJson));
+    }
+
+    /**
+     * El endpoint devuelve JSON, pero como el controlador devolvía un String
+     * sin declarar `produces`, Spring lo servía como `text/plain`: el navegador
+     * recibía el GeoJSON con el tipo equivocado (hallazgo A-05/A-06).
+     */
+    @Test
+    void getAllTerritoriesGeoJson_shouldReturnJsonContentType() throws Exception {
+        String geoJson = "{\"type\":\"FeatureCollection\",\"features\":[]}";
+        when(territoryService.getAllTerritoriesGeoJson()).thenReturn(geoJson);
+
+        mockMvc.perform(get("/api/v1/territories/all/geojson"))
+            .andExpect(status().isOk())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON));
+    }
+
+    @Test
+    void getTerritoryGeoJson_shouldReturnJsonContentType() throws Exception {
+        String geoJson = "{\"type\":\"FeatureCollection\",\"features\":[]}";
+        when(territoryService.getTerritoryGeoJson(1L)).thenReturn(geoJson);
+
+        mockMvc.perform(get("/api/v1/territories/1/geojson"))
+            .andExpect(status().isOk())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON));
     }
 
     @Test

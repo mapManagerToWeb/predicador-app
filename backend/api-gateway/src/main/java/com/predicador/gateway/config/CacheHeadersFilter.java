@@ -2,6 +2,7 @@ package com.predicador.gateway.config;
 
 import org.springframework.core.Ordered;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
@@ -20,6 +21,16 @@ import java.util.concurrent.TimeUnit;
  * committed the response before the header filter ran. Uses
  * {@code beforeCommit()} so headers are only set if the response reaches
  * the commit phase normally (i.e. not already committed by a fallback).</p>
+ *
+ * <p>La cabecera solo se escribe en respuestas 2xx: un 503 del fallback no
+ * puede quedar cacheado por el navegador ni por el service worker, o el panel
+ * seguiría viendo el error aunque el servicio volviera.</p>
+ *
+ * <p><strong>No volver a agregar una guarda {@code !isCommitted()}:</strong> en
+ * Spring Framework 7 {@code isCommitted()} devuelve {@code true} ya en el
+ * estado {@code COMMITTING} (antes solo en {@code COMMITTED}), así que dentro
+ * de {@code beforeCommit()} esa condición nunca se cumplía y la cabecera nunca
+ * salía (hallazgo A-06 de la auditoría 2026-12-13).</p>
  */
 @Component
 public class CacheHeadersFilter implements WebFilter, Ordered {
@@ -38,7 +49,8 @@ public class CacheHeadersFilter implements WebFilter, Ordered {
 
         if (cc != null) {
             exchange.getResponse().beforeCommit(() -> {
-                if (!exchange.getResponse().isCommitted()) {
+                HttpStatusCode status = exchange.getResponse().getStatusCode();
+                if (status == null || status.is2xxSuccessful()) {
                     exchange.getResponse().getHeaders().setCacheControl(cc.getHeaderValue());
                 }
                 return Mono.empty();

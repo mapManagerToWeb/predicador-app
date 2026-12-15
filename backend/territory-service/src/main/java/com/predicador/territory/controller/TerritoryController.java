@@ -7,6 +7,7 @@ import com.predicador.territory.dto.TerritoryDto;
 import com.predicador.territory.service.TerritoryService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -40,7 +41,9 @@ public class TerritoryController {
         return ResponseEntity.ok(territoryService.getTerritoryNumbers());
     }
 
-    @GetMapping("/all/geojson")
+    // produces = JSON: el GeoJSON es un String, y sin declararlo Spring lo
+    // servía como text/plain (hallazgo A-05/A-06 de la auditoría 2026-12-13).
+    @GetMapping(value = "/all/geojson", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<String> getAllTerritoriesGeoJson() {
         return ResponseEntity.ok(territoryService.getAllTerritoriesGeoJson());
     }
@@ -55,7 +58,7 @@ public class TerritoryController {
         return ResponseEntity.ok(territoryService.getTerritory(number));
     }
 
-    @GetMapping("/{number}/geojson")
+    @GetMapping(value = "/{number}/geojson", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<String> getTerritoryGeoJson(@PathVariable Long number) {
         return ResponseEntity.ok(territoryService.getTerritoryGeoJson(number));
     }
