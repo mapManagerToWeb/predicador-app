@@ -59,6 +59,11 @@ docker compose up --build
 Quedan arriba PostgreSQL + PostGIS, RabbitMQ, los cinco servicios y el proxy de solo lectura
 `docker-lectura`. El primer arranque importa la base desde Neon si defines `NEON_URL`.
 
+Cada servicio lleva un tope de memoria (`deploy.resources.limits.memory`) y `restart: unless-stopped`:
+si el host se reinicia o un proceso muere por OOM, Docker lo vuelve a levantar solo. Las JVM
+arrancan con `-XX:MaxRAMPercentage=50`, es decir, el heap es la mitad del tope de su contenedor
+(384 MiB). Para ver el consumo real: `docker stats`.
+
 ### 3. Levantar el frontend
 
 ```bash

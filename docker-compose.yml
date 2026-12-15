@@ -6,7 +6,15 @@ services:
     container_name: config-server
     expose:
       - "8888"
+    # Límite de memoria del contenedor: el VPS tiene 6 GB de RAM y 1 vCPU. La
+    # JVM usa como máximo la mitad del límite (MaxRAMPercentage=50 → 384 MB de
+    # heap), la configuración medida en arranque frío sin OOM.
+    deploy:
+      resources:
+        limits:
+          memory: 768M
     environment:
+      - JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=50
       - DB_URL=${DB_URL:-jdbc:postgresql://postgres:5432/predicador}
       - DB_URL_UNPOOLED=${DB_URL_UNPOOLED:-${DB_URL:-jdbc:postgresql://postgres:5432/predicador}}
       - DB_USERNAME=${DB_USERNAME:-predicador}
@@ -38,6 +46,8 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
+    # Si el host se reinicia o el proceso muere, Docker lo vuelve a levantar.
+    restart: unless-stopped
 
   discovery-server:
     build:
@@ -46,6 +56,15 @@ services:
     container_name: discovery-server
     expose:
       - "8761"
+    # Límite de memoria del contenedor: el VPS tiene 6 GB de RAM y 1 vCPU. La
+    # JVM usa como máximo la mitad del límite (MaxRAMPercentage=50 → 384 MB de
+    # heap), la configuración medida en arranque frío sin OOM.
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+    environment:
+      - JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=50
     depends_on:
       config-server:
         condition: service_healthy
@@ -55,6 +74,8 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
+    # Si el host se reinicia o el proceso muere, Docker lo vuelve a levantar.
+    restart: unless-stopped
 
   api-gateway:
     build:
@@ -65,6 +86,13 @@ services:
       - "8080:8080"
     expose:
       - "8090"
+    # Límite de memoria del contenedor: el VPS tiene 6 GB de RAM y 1 vCPU. La
+    # JVM usa como máximo la mitad del límite (MaxRAMPercentage=50 → 384 MB de
+    # heap), la configuración medida en arranque frío sin OOM.
+    deploy:
+      resources:
+        limits:
+          memory: 768M
     depends_on:
       discovery-server:
         condition: service_healthy
@@ -75,6 +103,7 @@ services:
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
       - ADMIN_PASSWORD_BCRYPT=${ADMIN_PASSWORD_BCRYPT:-}
       - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-http://localhost:4200}
+      - JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=50
       - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-}
       # HMAC secret compartido con reporting-service para emitir/verificar tokens.
       # El secret es obligatorio para evitar iniciar servicios sin enforcement.
@@ -100,6 +129,8 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
+    # Si el host se reinicia o el proceso muere, Docker lo vuelve a levantar.
+    restart: unless-stopped
 
   # Intermediario de SOLO LECTURA entre el gateway y Docker para el panel
   # «Sistema» (ver docker-lectura/haproxy.cfg): deja pasar la lista de
@@ -122,6 +153,11 @@ services:
       - ./docker-lectura/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
     networks:
       - sistema
+    # haproxy es mínimo, pero sin techo puede acaparar el único vCPU.
+    deploy:
+      resources:
+        limits:
+          memory: 128M
     restart: unless-stopped
 
   territory-service:
@@ -132,6 +168,13 @@ services:
     expose:
       - "8081"
       - "8091"
+    # Límite de memoria del contenedor: el VPS tiene 6 GB de RAM y 1 vCPU. La
+    # JVM usa como máximo la mitad del límite (MaxRAMPercentage=50 → 384 MB de
+    # heap), la configuración medida en arranque frío sin OOM.
+    deploy:
+      resources:
+        limits:
+          memory: 768M
     depends_on:
       discovery-server:
         condition: service_healthy
@@ -142,6 +185,7 @@ services:
     environment:
       - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=http://discovery-server:8761/eureka/
       - SPRING_CLOUD_CONFIG_URI=http://config-server:8888
+      - JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=50
       - DB_URL=${DB_URL:-jdbc:postgresql://postgres:5432/predicador}
       - DB_URL_UNPOOLED=${DB_URL_UNPOOLED:-${DB_URL:-jdbc:postgresql://postgres:5432/predicador}}
       - DB_USERNAME=${DB_USERNAME:-predicador}
@@ -165,6 +209,8 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
+    # Si el host se reinicia o el proceso muere, Docker lo vuelve a levantar.
+    restart: unless-stopped
 
   reporting-service:
     build:
@@ -174,6 +220,13 @@ services:
     expose:
       - "8082"
       - "8092"
+    # Límite de memoria del contenedor: el VPS tiene 6 GB de RAM y 1 vCPU. La
+    # JVM usa como máximo la mitad del límite (MaxRAMPercentage=50 → 384 MB de
+    # heap), la configuración medida en arranque frío sin OOM.
+    deploy:
+      resources:
+        limits:
+          memory: 768M
     depends_on:
       discovery-server:
         condition: service_healthy
@@ -184,6 +237,7 @@ services:
     environment:
       - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=http://discovery-server:8761/eureka/
       - SPRING_CLOUD_CONFIG_URI=http://config-server:8888
+      - JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=50
       - DB_URL=${DB_URL:-jdbc:postgresql://postgres:5432/predicador}
       - DB_URL_UNPOOLED=${DB_URL_UNPOOLED:-${DB_URL:-jdbc:postgresql://postgres:5432/predicador}}
       - DB_USERNAME=${DB_USERNAME:-predicador}
@@ -213,6 +267,8 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
+    # Si el host se reinicia o el proceso muere, Docker lo vuelve a levantar.
+    restart: unless-stopped
 
   # PostgreSQL + PostGIS propio (reemplaza a Neon). Misma versión mayor que
   # tenía Neon (PG 18 / PostGIS 3.6) para que el dump restaure sin sorpresas.
@@ -238,6 +294,12 @@ services:
     # por eso el volumen se monta en /var/lib/postgresql (no en .../data).
     volumes:
       - postgres_data:/var/lib/postgresql
+    # Techo de memoria de Postgres (shared_buffers + conexiones) dentro de los
+    # 6 GB del VPS, para que no compita con las JVM por el mismo espacio.
+    deploy:
+      resources:
+        limits:
+          memory: 1G
     restart: unless-stopped
 
   # Tarea de una sola vez: si la base está vacía y NEON_URL está definido en
@@ -258,6 +320,12 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    # Tarea de una sola vez: el restore puede usar memoria, pero no debe
+    # quedarse colgado ni competir con el resto del stack.
+    deploy:
+      resources:
+        limits:
+          memory: 1G
     restart: "no"
 
   rabbitmq:
@@ -277,6 +345,14 @@ services:
       start_period: 30s
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
+    # Techo de memoria del broker (Erlang). Medido en arranque frío: 139,8 MiB
+    # residentes, pero con picos que compiten por el único vCPU del VPS.
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    # Si el host se reinicia o el proceso muere, Docker lo vuelve a levantar.
+    restart: unless-stopped
 
   # --------------------------------------------------------------------------
   # Observability stack. Activado con:
