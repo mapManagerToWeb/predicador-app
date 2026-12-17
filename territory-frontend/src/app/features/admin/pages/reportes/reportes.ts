@@ -19,6 +19,7 @@ import { aCsv, descargar } from '../../utils/csv';
 import { fmtFecha, fmtFechaHora, fmtNumero } from '../../utils/formato';
 import { CorregirSalida } from './corregir-salida';
 import { ReenviarSalida } from './reenviar-salida';
+import { PruebaWhatsapp } from '../../prueba-whatsapp/prueba-whatsapp';
 import { fallo, nombreTipo } from '../../utils/whatsapp-pendientes';
 
 type Vista = 'reportes' | 'registro' | 'whatsapp';
@@ -29,7 +30,7 @@ const POR_PAGINA = 50;
 @Component({
   selector: 'app-reportes',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CorregirSalida, ReenviarSalida],
+  imports: [CorregirSalida, ReenviarSalida, PruebaWhatsapp],
   templateUrl: './reportes.html',
   styleUrl: './reportes.css',
 })

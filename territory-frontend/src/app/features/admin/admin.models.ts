@@ -154,6 +154,29 @@ export interface EnvioWhatsApp {
   reportes?: number[];
 }
 
+/**
+ * Prueba de envío del panel (POST /reports/admin/whatsapp/prueba): la plantilla
+ * de la app a un número elegido, con lo que respondió Meta y cuánto tardó cada
+ * paso en el servidor.
+ */
+export interface ResultadoPruebaWhatsApp {
+  /** Meta aceptó el mensaje. */
+  enviado: boolean;
+  /** «accepted», o «held_for_quality_assessment» si Meta lo retiene para revisar la plantilla. */
+  estadoMeta: string | null;
+  /** Subir la foto a Meta (0 con la imagen fija). */
+  msFoto: number;
+  /** Mandar el mensaje hasta que Meta lo aceptó. */
+  msMensaje: number;
+  msTotal: number;
+  /** Últimos 4 dígitos del número. */
+  destino: string;
+  /** La hora (de Chile) escrita en el mensaje. */
+  hora: string;
+  conFoto: boolean;
+  error: string | null;
+}
+
 /** El reporte de una salida con lo que había antes en el territorio (GET /reports/admin/{id}/salida). */
 export interface SalidaAdmin {
   id: number;

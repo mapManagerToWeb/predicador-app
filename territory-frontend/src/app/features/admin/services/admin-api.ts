@@ -18,6 +18,7 @@ import type {
   RegistroSalidaRequest,
   ReporteAdmin,
   ResultadoImportacion,
+  ResultadoPruebaWhatsApp,
   CorreccionSalidaRequest,
   ResultadoCorreccionSalida,
   SalidaAdmin,
@@ -128,6 +129,17 @@ export class AdminApi {
 
   enviosWhatsApp(): Promise<EnvioWhatsApp[]> {
     return this.get<EnvioWhatsApp[]>(`${this.reportes}/whatsapp`);
+  }
+
+  /**
+   * Manda un WhatsApp de prueba con la plantilla de la app al número elegido
+   * y espera la respuesta de Meta (unos 3 s). Nunca se reintenta: cada intento
+   * es un mensaje que Meta cobra.
+   */
+  probarWhatsApp(telefono: string, foto: string | null): Promise<ResultadoPruebaWhatsApp> {
+    return this.send(
+      this.http.post<ResultadoPruebaWhatsApp>(`${this.reportes}/whatsapp/prueba`, { telefono, foto }, { headers: SIN_SW }),
+    );
   }
 
   /** Cómo va cada territorio en la vuelta actual (el mismo estado público de los mapas). */
