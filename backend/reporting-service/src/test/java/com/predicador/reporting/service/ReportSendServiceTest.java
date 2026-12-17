@@ -339,4 +339,50 @@ class ReportSendServiceTest {
         when(props.defaultImageUrl()).thenReturn(" https://example.com/otra.png ");
         assertEquals("https://example.com/otra.png", sendService.imagenPorDefecto());
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void enviarPlantilla_subeLaFotoYDevuelveLoQueDijoMeta() {
+        when(mediaClient.uploadImage("Zm90bw==", "image/jpeg")).thenReturn("media_1");
+        when(props.templateName()).thenReturn("asignacion_territorio");
+        when(props.languageCode()).thenReturn("es_CL");
+        when(messageClient.sendTemplateMessage(anyString(), anyString(), anyString(), anyList()))
+                .thenReturn(new WhatsAppMessageResponse(
+                        List.of(new WhatsAppMessageResponse.Message("wamid.1", "held_for_quality_assessment")), null));
+
+        var envio = sendService.enviarPlantilla("56912345678",
+                Map.of("fecha", "16-12-2026", "encargado", "Prueba", "territorio", "T", "estado", "E"), "Zm90bw==");
+
+        assertTrue(envio.conFoto());
+        assertTrue(envio.msFoto() >= 0 && envio.msMensaje() >= 0);
+        assertEquals("wamid.1", envio.respuesta().stableMessageId());
+        assertEquals("held_for_quality_assessment", envio.respuesta().estadoMeta());
+        ArgumentCaptor<List<Map<String, Object>>> componentes = ArgumentCaptor.forClass(List.class);
+        verify(messageClient).sendTemplateMessage(eq("56912345678"), eq("asignacion_territorio"), eq("es_CL"),
+                componentes.capture());
+        var encabezado = (List<Map<String, Object>>) componentes.getValue().get(0).get("parameters");
+        assertEquals(Map.of("id", "media_1"), encabezado.get(0).get("image"));
+        var cuerpo = (List<Map<String, Object>>) componentes.getValue().get(1).get("parameters");
+        assertEquals("fecha_registro", cuerpo.get(0).get("parameter_name"));
+        assertEquals("16-12-2026", cuerpo.get(0).get("text"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void enviarPlantilla_sinFoto_vaConLaImagenFija() {
+        when(props.defaultImageUrl()).thenReturn("https://example.com/fija.png");
+        when(messageClient.sendTemplateMessage(any(), any(), any(), anyList()))
+                .thenReturn(new WhatsAppMessageResponse(null, "msg_1"));
+
+        var envio = sendService.enviarPlantilla("56912345678",
+                Map.of("fecha", "f", "encargado", "e", "territorio", "t", "estado", "s"), null);
+
+        assertFalse(envio.conFoto());
+        assertEquals(0, envio.msFoto());
+        verify(mediaClient, never()).uploadImage(any(), any());
+        ArgumentCaptor<List<Map<String, Object>>> componentes = ArgumentCaptor.forClass(List.class);
+        verify(messageClient).sendTemplateMessage(any(), any(), any(), componentes.capture());
+        var encabezado = (List<Map<String, Object>>) componentes.getValue().get(0).get("parameters");
+        assertEquals(Map.of("link", "https://example.com/fija.png"), encabezado.get(0).get("image"));
+    }
 }

@@ -101,62 +101,20 @@ public class ReportSendService {
         try {
             Map<String, String> templateParams = messageService.generarParametrosTemplate(request);
 
-            List<Map<String, Object>> components = new ArrayList<>();
-
-            // Siempre va la imagen del mapa que manda la app, también cuando es
-            // un único territorio completado (antes iba la imagen fija). Sin
-            // captura (no se pudo sacar), va la imagen por defecto.
-            String captura = request.screenshotBase64();
-            if (captura != null && !captura.isBlank()) {
-                String mediaId = mediaClient.uploadImage(
-                    captura, "image/jpeg");
-
-                components.add(Map.of(
-                    "type", "header",
-                    PARAMETERS, List.of(
-                        Map.of(
-                            "type", IMAGE,
-                            IMAGE, Map.of("id", mediaId)
-                        )
-                    )
-                ));
-            } else {
-                components.add(Map.of(
-                    "type", "header",
-                    PARAMETERS, List.of(
-                        Map.of(
-                            "type", IMAGE,
-                            IMAGE, Map.of("link", imagenPorDefecto())
-                        )
-                    )
-                ));
-            }
-
-            List<Map<String, Object>> bodyParams = List.of(
-                Map.of("type", "text", PARAMETER_NAME, "fecha_registro",
-                       "text", templateParams.get("fecha")),
-                Map.of("type", "text", PARAMETER_NAME, "nombre_encargado",
-                       "text", templateParams.get("encargado")),
-                Map.of("type", "text", PARAMETER_NAME, "numero_territorio",
-                       "text", templateParams.get("territorio")),
-                Map.of("type", "text", PARAMETER_NAME, "detalle_estado",
-                       "text", templateParams.get("estado"))
-            );
-
-            components.add(Map.of("type", "body", PARAMETERS, bodyParams));
-
             // El destino lo resuelve el servidor (DestinoWhatsApp: el teléfono
             // registrado del encargado con sesión). El `destinationNumber` del
             // request lo manda el cliente y se ignora por completo (ADR 0016).
-            WhatsAppMessageResponse response = messageClient.sendTemplateMessage(
-                    destination, props.templateName(), props.languageCode(), components);
+            EnvioPlantilla envio = enviarPlantilla(destination, templateParams, request.screenshotBase64());
+            WhatsAppMessageResponse response = envio.respuesta();
 
             if (response == null || response.stableMessageId() == null || response.stableMessageId().isBlank()) {
                 throw new com.predicador.reporting.client.WhatsAppIntegrationException(
                         "WhatsApp devolvió una respuesta sin message id", 502, null);
             }
             String messageId = response.stableMessageId();
-            log.info("WhatsApp delivery outcome=success");
+            // metaStatus=held_for_quality_assessment: Meta retiene los mensajes de la plantilla.
+            log.info("WhatsApp delivery outcome=success metaStatus={} fotoMs={} mensajeMs={}",
+                    response.estadoMeta(), envio.msFoto(), envio.msMensaje());
 
             sendTotal.increment();
             sendSuccess.increment();
@@ -194,6 +152,54 @@ public class ReportSendService {
             long elapsed = System.nanoTime() - start;
             sendTimer.record(elapsed, TimeUnit.NANOSECONDS);
         }
+    }
+
+    /**
+     * Lo que respondió Meta y cuánto tardó cada paso: subir la foto (0 si no
+     * había) y mandar el mensaje.
+     */
+    public record EnvioPlantilla(WhatsAppMessageResponse respuesta, long msFoto, long msMensaje, boolean conFoto) {}
+
+    /**
+     * Arma y manda la plantilla de la app. Siempre va la imagen del mapa que
+     * manda la app (se sube a Meta y va por su id), también cuando es un único
+     * territorio completado; sin captura (no se pudo sacar) va la imagen por
+     * defecto. La usan los reportes y la prueba de envío del panel
+     * ({@link PruebaWhatsApp}), así la prueba sigue exactamente el mismo camino.
+     */
+    public EnvioPlantilla enviarPlantilla(String destination, Map<String, String> params, String captura) {
+        List<Map<String, Object>> components = new ArrayList<>();
+        boolean conFoto = captura != null && !captura.isBlank();
+        long msFoto = 0;
+        if (conFoto) {
+            long inicioFoto = System.nanoTime();
+            String mediaId = mediaClient.uploadImage(captura, "image/jpeg");
+            msFoto = msDesde(inicioFoto);
+            components.add(encabezado(Map.of("id", mediaId)));
+        } else {
+            components.add(encabezado(Map.of("link", imagenPorDefecto())));
+        }
+        components.add(Map.of("type", "body", PARAMETERS, List.of(
+                texto("fecha_registro", params.get("fecha")),
+                texto("nombre_encargado", params.get("encargado")),
+                texto("numero_territorio", params.get("territorio")),
+                texto("detalle_estado", params.get("estado")))));
+        long inicioMensaje = System.nanoTime();
+        WhatsAppMessageResponse respuesta = messageClient.sendTemplateMessage(
+                destination, props.templateName(), props.languageCode(), components);
+        return new EnvioPlantilla(respuesta, msFoto, msDesde(inicioMensaje), conFoto);
+    }
+
+    private static Map<String, Object> encabezado(Map<String, String> imagen) {
+        return Map.of("type", "header", PARAMETERS, List.of(Map.of("type", IMAGE, IMAGE, imagen)));
+    }
+
+    private static Map<String, Object> texto(String nombre, String valor) {
+        return Map.of("type", "text", PARAMETER_NAME, nombre, "text", valor);
+    }
+
+    private static long msDesde(long inicioNanos) {
+        return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - inicioNanos);
     }
 
     /**
