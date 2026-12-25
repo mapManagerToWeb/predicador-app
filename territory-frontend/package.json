@@ -83,7 +83,8 @@
       "@vitest/mocker": ">=4.1.12 <5",
       "brace-expansion@<3": "2.1.7",
       "brace-expansion@>=5": "5.0.12",
-      "@modelcontextprotocol/server": ">=2.3.0 <3"
+      "@modelcontextprotocol/server": ">=2.3.0 <3",
+      "domutils": ">=4.1.0 <5"
     }
   }
 }
