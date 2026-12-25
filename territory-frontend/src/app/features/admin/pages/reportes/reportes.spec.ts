@@ -94,6 +94,7 @@ describe('ReportesPage', () => {
     api = {
       eliminarReportes: vi.fn().mockResolvedValue({ eliminados: 1 }),
       enviosWhatsApp: vi.fn().mockResolvedValue([]),
+      mensajesEntrantes: vi.fn().mockResolvedValue([]),
     };
     ui = { confirmar: vi.fn().mockResolvedValue(true) };
     toast = { show: vi.fn() };

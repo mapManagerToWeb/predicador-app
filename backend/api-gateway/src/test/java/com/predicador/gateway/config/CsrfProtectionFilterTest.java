@@ -95,6 +95,18 @@ class CsrfProtectionFilterTest {
     }
 
     @Test
+    void allowsMetaWebhookWithoutToken() {
+        // Meta posts the messages that reach the app's WhatsApp number from its
+        // own servers, without cookies; the reporting service checks its key.
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.method(HttpMethod.POST, "/api/v1/reports/public/whatsapp/entrante").build());
+
+        filter(false).filter(exchange, ignored -> Mono.empty()).block();
+
+        assertThat(exchange.getResponse().getStatusCode()).isNull();
+    }
+
+    @Test
     void stillRequiresTokenOnAccountCreation() {
         // /encargados/buscar-crear mints a session cookie and must NOT be
         // exempt: an exempted account-creating endpoint is a login-CSRF vector.

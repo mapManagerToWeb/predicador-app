@@ -19,6 +19,8 @@ import type {
   ReporteAdmin,
   ResultadoImportacion,
   ResultadoPruebaWhatsApp,
+  MensajeEntrante,
+  ResultadoMeta,
   CorreccionSalidaRequest,
   ResultadoCorreccionSalida,
   SalidaAdmin,
@@ -136,6 +138,20 @@ export class AdminApi {
    * y espera la respuesta de Meta (unos 3 s). Nunca se reintenta: cada intento
    * es un mensaje que Meta cobra.
    */
+  /** Los WhatsApp que llegaron al número de la app en las últimas horas (solo en memoria del servidor). */
+  mensajesEntrantes(): Promise<MensajeEntrante[]> {
+    return this.get<MensajeEntrante[]>(`${this.reportes}/whatsapp/entrantes`);
+  }
+
+  /** Le pide a Meta que mande al servidor los WhatsApp que lleguen al número de la app. */
+  activarEntrantes(origen: string): Promise<ResultadoMeta> {
+    return this.send(this.http.post<ResultadoMeta>(`${this.reportes}/whatsapp/entrantes/activar`, { origen }, { headers: SIN_SW }));
+  }
+
+  desactivarEntrantes(): Promise<ResultadoMeta> {
+    return this.send(this.http.post<ResultadoMeta>(`${this.reportes}/whatsapp/entrantes/desactivar`, {}, { headers: SIN_SW }));
+  }
+
   probarWhatsApp(telefono: string, foto: string | null): Promise<ResultadoPruebaWhatsApp> {
     return this.send(
       this.http.post<ResultadoPruebaWhatsApp>(`${this.reportes}/whatsapp/prueba`, { telefono, foto }, { headers: SIN_SW }),

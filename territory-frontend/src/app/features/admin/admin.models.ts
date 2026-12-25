@@ -177,6 +177,27 @@ export interface ResultadoPruebaWhatsApp {
   error: string | null;
 }
 
+/** Un WhatsApp que llegó al número de la app (GET /reports/admin/whatsapp/entrantes). */
+export interface MensajeEntrante {
+  recibido: string;
+  /** Número que lo mandó. */
+  de: string;
+  /** Nombre de perfil, si WhatsApp lo da (p. ej. «Facebook»). */
+  nombre: string;
+  tipo: string;
+  texto: string;
+  /** Lo que parece un código de verificación (6 a 8 dígitos), si hay. */
+  codigo: string | null;
+  /** El mensaje tal como lo mandó Meta, para leer lo que no sea texto. */
+  crudo: string;
+}
+
+/** Lo que respondió Meta al activar o desactivar la recepción. */
+export interface ResultadoMeta {
+  ok: boolean;
+  detalle: string;
+}
+
 /** El reporte de una salida con lo que había antes en el territorio (GET /reports/admin/{id}/salida). */
 export interface SalidaAdmin {
   id: number;

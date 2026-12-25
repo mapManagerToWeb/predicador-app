@@ -60,11 +60,17 @@ public class CsrfProtectionFilter implements WebFilter, Ordered {
      *
      * <p>Account creation ({@code /encargados/buscar-crear}) is deliberately
      * absent: an exempt endpoint that mints a session is a login-CSRF vector.</p>
+     *
+     * <p>{@code /reports/public/whatsapp/entrante} is Meta's webhook for the
+     * WhatsApp messages that reach the app's number: Meta's servers carry no
+     * browser cookie, and the reporting service rejects any call without the
+     * secret key in its URL. It never touches a session.</p>
      */
     private static final Set<String> EXEMPT_PATHS = Set.of(
             "/api/v1/auth/login",
             "/api/v1/encargados/login",
-            "/api/v1/rum");
+            "/api/v1/rum",
+            "/api/v1/reports/public/whatsapp/entrante");
 
     /**
      * Paths that establish a session. The token is rotated when they succeed so
